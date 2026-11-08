@@ -39,14 +39,15 @@ public class TokenAuthenticationProviderWrapper implements AuthenticationProvide
                 
                 var auth = SecurityContextHolder.getContext().getAuthentication();
 
-                var passwordAuthrority = auth.getAuthorities().stream()
-                                             .map(GrantedAuthority::getAuthority)
-                                             .filter(a -> a.equals(FactorGrantedAuthority.PASSWORD_AUTHORITY))
-                                             .findAny()
-                                             .isPresent();
+                var passwordAuthority = auth != null
+                        && username.equals(auth.getName())
+                        && auth.getAuthorities().stream()
+                               .map(GrantedAuthority::getAuthority)
+                               .anyMatch(FactorGrantedAuthority.PASSWORD_AUTHORITY::equals);
                 
-                if (passwordAuthrority) {
-                    grantedAuthorities.add(FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY));
+                if (passwordAuthority) {
+                    grantedAuthorities.add(
+                            FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY));
                 }
                 
                 return new UserDetails() {

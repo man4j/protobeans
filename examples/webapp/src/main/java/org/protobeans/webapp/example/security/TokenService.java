@@ -10,6 +10,9 @@ import org.springframework.security.authentication.ott.GenerateOneTimeTokenReque
 import org.springframework.security.authentication.ott.OneTimeToken;
 import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
 import org.springframework.security.authentication.ott.OneTimeTokenService;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -30,6 +33,15 @@ public class TokenService implements OneTimeTokenService {
         var userProfile = profileService.getByToken(authenticationToken.getTokenValue());
         
         if (userProfile == null) {
+            return null;
+        }
+
+        var currentAuthentication = SecurityContextHolder.getContext().getAuthentication();
+        if (currentAuthentication != null
+                && currentAuthentication.getAuthorities().stream()
+                       .map(GrantedAuthority::getAuthority)
+                       .anyMatch(FactorGrantedAuthority.PASSWORD_AUTHORITY::equals)
+                && !userProfile.getLogin().equals(currentAuthentication.getName())) {
             return null;
         }
         

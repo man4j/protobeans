@@ -6,6 +6,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import jakarta.validation.ConstraintValidator;
@@ -28,15 +30,29 @@ public class SignInOttValidator implements ConstraintValidator<SignInOtt, SignIn
         if (form.getToken() == null || form.getToken().trim().isEmpty()) return true;
         
         try {
+            var passwordAuthentication = SecurityContextHolder.getContext().getAuthentication();
+
+            if (passwordAuthentication == null || passwordAuthentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .noneMatch(FactorGrantedAuthority.PASSWORD_AUTHORITY::equals)) {
+                return incorrectToken(context);
+            }
+
             var token = new OneTimeTokenAuthenticationToken(form.getToken());
             var auth = authenticationManager.authenticate(token);
             SecurityContextHolder.getContext().setAuthentication(auth);
         } catch (AuthenticationException _) {
-            context.buildConstraintViolationWithTemplate("{SignInOttValidator.incorrectToken").addPropertyNode("token").addConstraintViolation();
-            
-            return false;
+            return incorrectToken(context);
         }
         
         return true;
+    }
+
+    private boolean incorrectToken(ConstraintValidatorContext context) {
+        context.buildConstraintViolationWithTemplate("{SignInOttValidator.incorrectToken}")
+               .addPropertyNode("token")
+               .addConstraintViolation();
+
+        return false;
     }
 }

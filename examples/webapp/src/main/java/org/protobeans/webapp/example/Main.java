@@ -13,7 +13,7 @@ import org.springframework.context.annotation.PropertySource;
 import org.springframework.security.config.annotation.authorization.EnableMultiFactorAuthentication;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 
-@EnableUndertow(port = "8787", errorPage = "/error")
+@EnableUndertow(port = "28787", errorPage = "/error")
 @EnableFreeMarker(devMode = "true")
 @EnableMvc
 @EnableSecurity
@@ -22,7 +22,7 @@ import org.springframework.security.core.authority.FactorGrantedAuthority;
 @EnablePostgreSql(showSql = "false", 
                   schema = "demo", 
                   dbHost = "127.0.0.1", 
-                  dbPort = "25432", 
+                  dbPort = "5432", 
                   user = "postgres", 
                   password = "changeme", 
                   basePackages = {"org.protobeans.webapp.example"}, 

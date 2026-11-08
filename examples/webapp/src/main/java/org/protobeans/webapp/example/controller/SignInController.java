@@ -2,8 +2,9 @@ package org.protobeans.webapp.example.controller;
 
 import org.protobeans.security.annotation.PermitAll;
 import org.protobeans.security.model.SignInForm;
-import org.protobeans.webapp.example.service.UserProfileService;
+import org.protobeans.webapp.example.security.TokenService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.ott.GenerateOneTimeTokenRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.stereotype.Controller;
@@ -28,7 +29,7 @@ public class SignInController {
     
     @Autowired HttpServletResponse response;
     
-    @Autowired UserProfileService profileService;
+    @Autowired TokenService tokenService;
     
     @GetMapping
     String prepareForm(@SuppressWarnings("unused") @ModelAttribute("form") SignInForm form) {
@@ -38,11 +39,14 @@ public class SignInController {
     @PostMapping
     String processForm(@ModelAttribute("form") @Validated SignInForm form, BindingResult result) {
         if (!result.hasErrors()) {
+            var oneTimeToken = tokenService.generate(new GenerateOneTimeTokenRequest(form.getLogin()));
+
             if (form.isRememberMe()) {
-                rememberMeServices.onLoginSuccess(request, response, SecurityContextHolder.getContext().getAuthentication());
+                rememberMeServices.onLoginSuccess(
+                        request, response, SecurityContextHolder.getContext().getAuthentication());
             }
             
-            System.out.println("OTT: " + profileService.getByLogin(form.getLogin()).getConfirmUuid());
+            System.out.println("OTT: " + oneTimeToken.getTokenValue());
             
             return "redirect:/";
         }
