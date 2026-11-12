@@ -1,5 +1,7 @@
 package org.protobeans.security.config;
 
+import java.nio.charset.StandardCharsets;
+
 import org.protobeans.core.annotation.InjectFrom;
 import org.protobeans.exchange.model.RestResult;
 import org.protobeans.mvc.rest.advice.RestResultControllerAdvice;
@@ -17,12 +19,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.www.BasicAuthenticationEntryPoint;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import tools.jackson.databind.json.JsonMapper;
 
 
@@ -41,19 +40,17 @@ public class RestSecurityConfig {
     public SecurityFilterChain restFilterChain(HttpSecurity http) throws Exception {
         var permitAllPatterns = ctx.getBeansWithAnnotation(PermitAll.class).values().stream().map(o -> AopUtils.getTargetClass(o).getAnnotation(PermitAll.class).value()).toArray(String[]::new);
 
-        var basicEntryPoint = new BasicAuthenticationEntryPoint() {
-            @SuppressWarnings("resource")
-            @Override
-            public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) throws java.io.IOException {
-                RestResult restResult = new RestResult(HttpStatus.UNAUTHORIZED.getReasonPhrase());
-                response.setStatus(HttpStatus.UNAUTHORIZED.value());
-                response.setContentType("application/json");
-                response.setCharacterEncoding("UTF-8");
-                response.getWriter().write(mapper.writeValueAsString(restResult));
-            }
+        @SuppressWarnings("resource")
+        AuthenticationEntryPoint basicEntryPoint = (_, response, _) -> {
+            response.setHeader("WWW-Authenticate", "Basic realm=\"API\"");
+            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.getWriter().write(
+                mapper.writeValueAsString(
+                    new RestResult("Unauthorized")
+                )
+            );
         };
-        
-        basicEntryPoint.setRealmName("API");
         
         http.securityMatcher("/api/**")
             .authorizeHttpRequests(c -> 

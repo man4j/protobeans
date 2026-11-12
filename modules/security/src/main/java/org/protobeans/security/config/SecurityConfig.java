@@ -28,7 +28,6 @@ import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.RememberMeAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authorization.DefaultAuthorizationManagerFactory;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
@@ -54,7 +53,7 @@ public class SecurityConfig {
     private List<AuthenticationProviderWrapper> authenticationProviders = new ArrayList<>();
     
     @Autowired(required = false)
-    private List<Customizer<HttpSecurity>> customizers = new ArrayList<>();
+    private List<ProtobeansSecurityCustomizer> customizers = new ArrayList<>();
     
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -127,7 +126,9 @@ public class SecurityConfig {
                 c.accessDeniedPage(accessDeniedUrl)
                  .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint(loginFormUrl)));
 
-        customizers.forEach(c -> c.customize(http));
+        for (var customizer : customizers) {
+            customizer.customize(http);
+        }
         
         return http.build();
     }
