@@ -21,7 +21,7 @@
         
         <div class="row">
           <div class="col-lg-8 col-lg-offset-2">
-            <@f.form '/signin_ott'>
+            <@f.form '/login/ott'>
               <div class="row control-group">
                 <div class="form-group col-xs-12 floating-label-form-group controls">
                   <label><@f.i18n 'page.token' 'Token' /></label>

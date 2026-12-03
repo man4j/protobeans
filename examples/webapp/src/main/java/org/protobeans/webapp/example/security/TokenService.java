@@ -13,6 +13,7 @@ import org.springframework.security.authentication.ott.OneTimeTokenService;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -22,10 +23,16 @@ public class TokenService implements OneTimeTokenService {
     @Override
     public OneTimeToken generate(GenerateOneTimeTokenRequest request) {
         var userProfile = profileService.getByLogin(request.getUsername());
-        userProfile.setConfirmUuid(UUID.randomUUID().toString());
+
+        if (userProfile == null) {
+            throw new UsernameNotFoundException(request.getUsername());
+        }
+
+        var tokenValue = UUID.randomUUID().toString();
+        userProfile.setConfirmUuid(tokenValue);
         profileService.update(userProfile);
         
-        return new DefaultOneTimeToken(userProfile.getConfirmUuid(), request.getUsername(), Instant.MAX);
+        return new DefaultOneTimeToken(tokenValue, request.getUsername(), Instant.MAX);
     }
 
     @Override

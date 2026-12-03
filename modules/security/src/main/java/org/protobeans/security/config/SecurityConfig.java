@@ -36,8 +36,10 @@ import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
+import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -114,6 +116,11 @@ public class SecurityConfig {
     public SecurityFilterChain mvcChain(HttpSecurity http) throws Exception {     
         var anonymousPatterns = ctx.getBeansWithAnnotation(Anonymous.class).values().stream().map(o -> AopUtils.getTargetClass(o).getAnnotation(Anonymous.class).value()).toArray(String[]::new);
         var permitAllPatterns = ctx.getBeansWithAnnotation(PermitAll.class).values().stream().map(o -> AopUtils.getTargetClass(o).getAnnotation(PermitAll.class).value()).toArray(String[]::new);
+
+        // accessDeniedPage(...) устанавливает конечный handler и не дает MFA выбрать entry point
+        // для недостающего фактора. Оставляем ту же страницу fallback-ом для остальных отказов.
+        var accessDeniedHandler = new AccessDeniedHandlerImpl();
+        accessDeniedHandler.setErrorPage(accessDeniedUrl);
         
         http.authorizeHttpRequests(c ->
                 c.requestMatchers(permitAllPatterns).permitAll()
@@ -123,7 +130,7 @@ public class SecurityConfig {
             .securityContext(c -> c.requireExplicitSave(false))
             .sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.ALWAYS))
             .exceptionHandling(c ->
-                c.accessDeniedPage(accessDeniedUrl)
+                c.defaultAccessDeniedHandlerFor(accessDeniedHandler, AnyRequestMatcher.INSTANCE)
                  .authenticationEntryPoint(new LoginUrlAuthenticationEntryPoint(loginFormUrl)));
 
         for (var customizer : customizers) {

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -20,6 +21,7 @@ import org.springframework.security.authentication.ott.GenerateOneTimeTokenReque
 import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 
 class TokenServiceTest {
     private TokenService tokenService;
@@ -48,6 +50,15 @@ class TokenServiceTest {
         assertEquals(profile.getConfirmUuid(), generated.getTokenValue());
         assertNotEquals("old-token", generated.getTokenValue());
         assertEquals(1, profileService.updateCount);
+    }
+
+    @Test
+    void shouldRejectTokenGenerationForUnknownUser() {
+        var exception = assertThrows(UsernameNotFoundException.class,
+                () -> tokenService.generate(new GenerateOneTimeTokenRequest("unknown@example.com")));
+
+        assertEquals("unknown@example.com", exception.getMessage());
+        assertEquals(0, profileService.updateCount);
     }
 
     @Test
