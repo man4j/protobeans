@@ -21,7 +21,7 @@
           <div class="col-lg-12">
             <img class="img-responsive" src="<@u.r 'img/profile.png' />" alt="">
             <div class="intro-text">
-              <span class="skills"><@f.i18n 'page.welcome' 'Welcome' />, ${user.username}!</span>
+              <span class="skills"><@f.i18n 'page.welcome' 'Welcome' />, ${principal}!</span>
               <hr class="star-light">
               <span class="skills"><@f.i18n 'page.admin.content' 'This is admin page'/></span>
             </div>

@@ -20,6 +20,7 @@ import org.springframework.security.authentication.ott.GenerateOneTimeTokenReque
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.FactorGrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.ott.GenerateOneTimeTokenFilter;
 import org.springframework.security.web.authentication.ott.OneTimeTokenAuthenticationFilter;
@@ -285,6 +286,31 @@ public class SimpleControllerTest {
                .andExpect(MockMvcResultMatchers.status().is3xxRedirection())
                .andExpect(MockMvcResultMatchers.redirectedUrl(
                        "/signin_ott?factor.type=ott&factor.reason=missing"));
+    }
+
+    @Test
+    public void shouldForbidAdminPageForOrdinaryUser() throws Exception {
+        var passwordAuthority = FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY);
+        var ottAuthority = FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.OTT_AUTHORITY);
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/admin")
+                        .with(user("ordinary@example.com").authorities(passwordAuthority, ottAuthority)))
+               .andExpect(MockMvcResultMatchers.status().isForbidden())
+               .andExpect(MockMvcResultMatchers.forwardedUrl("/forbidden"));
+    }
+
+    @Test
+    public void shouldRenderAdminPageForAdministrator() throws Exception {
+        var passwordAuthority = FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY);
+        var ottAuthority = FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.OTT_AUTHORITY);
+        var adminAuthority = new SimpleGrantedAuthority("ROLE_ADMIN");
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/admin")
+                        .with(user("admin@example.com")
+                                .authorities(adminAuthority, passwordAuthority, ottAuthority)))
+               .andExpect(MockMvcResultMatchers.status().isOk())
+               .andExpect(result -> Assertions.assertTrue(
+                       result.getResponse().getContentAsString().contains("admin@example.com")));
     }
     
     @SuppressWarnings("resource")
