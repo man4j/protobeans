@@ -1,19 +1,16 @@
 package org.protobeans.postgresql.config;
 
-import java.sql.PreparedStatement;
 import java.util.HashMap;
-import java.util.Properties;
 
 import javax.sql.DataSource;
 
-import org.flywaydb.core.Flyway;
 import org.hibernate.cfg.BatchSettings;
 import org.hibernate.cfg.JdbcSettings;
 import org.hibernate.cfg.MappingSettings;
 import org.hibernate.cfg.StatisticsSettings;
-import org.postgresql.ds.PGSimpleDataSource;
 import org.protobeans.core.annotation.InjectFrom;
 import org.protobeans.postgresql.annotation.EnablePostgreSql;
+import org.protobeans.postgresql.jdbc.PostgreSqlJdbc;
 import org.protobeans.postgresql.mapper.ProtobeansJsonFormatMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -24,8 +21,6 @@ import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.TransactionTemplate;
-
-import com.zaxxer.hikari.HikariDataSource;
 
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
@@ -64,55 +59,8 @@ public class PostgreSqlConfig {
     
     @Bean(destroyMethod = "close")
     public DataSource pgDataSource() throws Exception {
-        var url = String.format("jdbc:postgresql://%s:%s/postgres", dbHost, dbPort);
-        log.info("Check database exists: {}", url);
-        
-        var props = new Properties();
-        props.put("user", user);
-        props.put("password", password);
-        props.put("ssl", false);
-        
-        try (var conn = new org.postgresql.Driver().connect(url, props);
-             PreparedStatement ps = conn.prepareStatement("SELECT FROM pg_database WHERE datname = ?");) {
-            ps.setString(1, schema);
-            
-            try (var rs = ps.executeQuery()) {
-                if (!rs.next()) {
-                    log.info("Create database: {}", schema);
-                    
-                    try (PreparedStatement ps1 = conn.prepareStatement(String.format("CREATE DATABASE %s", schema))) {
-                        ps1.execute();
-                    }
-                    
-                    try (PreparedStatement ps1 = conn.prepareStatement(String.format("GRANT ALL PRIVILEGES ON DATABASE %s TO %s", schema, user))) {
-                        ps1.execute();
-                    }
-                } else {
-                    log.info("Database {} already exists", schema);
-                }
-            }
-        }
-        
-        var pgSimpleDataSource = new PGSimpleDataSource();
-        pgSimpleDataSource.setUser(user);
-        pgSimpleDataSource.setPassword(password);
-        pgSimpleDataSource.setServerNames(new String[] {dbHost});
-        pgSimpleDataSource.setPortNumbers(new int[] {Integer.parseInt(dbPort)});
-        pgSimpleDataSource.setDatabaseName(schema);
-        pgSimpleDataSource.setLoadBalanceHosts(true);
-        pgSimpleDataSource.setSsl(false);
-        pgSimpleDataSource.setReWriteBatchedInserts(true);
-        
-        log.info("[PROTOBEANS]: Use postgres URL: " + pgSimpleDataSource.getUrl());
-        
-        var ds = new HikariDataSource();
-        ds.setDataSource(pgSimpleDataSource);
-        ds.setMaximumPoolSize(maxPoolSize.equals("auto") ? Runtime.getRuntime().availableProcessors() * 4 : Integer.parseInt(maxPoolSize));
-        ds.setAutoCommit(false);
-        ds.setTransactionIsolation(transactionIsolation);
-        ds.setKeepaliveTime(60_000);
-
-        return ds;
+        return PostgreSqlJdbc.createDataSource(dbHost, dbPort, schema, user, password,
+                                               maxPoolSize, transactionIsolation);
     }
     
     @Bean
@@ -160,12 +108,7 @@ public class PostgreSqlConfig {
     
     @PostConstruct
     public void migrate() throws Exception {
-        var fw = Flyway.configure().ignoreMigrationPatterns("*:missing")
-                                   .validateOnMigrate(false)
-                                   .locations("classpath:" + migrationsPath)
-                                   .dataSource(pgDataSource())
-                                   .baselineOnMigrate(true)
-                                   .load();
+        var fw = PostgreSqlJdbc.flyway(pgDataSource(), migrationsPath);
         
         while (true) {
             try {

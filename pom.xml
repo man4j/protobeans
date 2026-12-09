@@ -20,7 +20,9 @@
 
   <modules>
     <module>modules/core</module>
+    <module>modules/postgresql-jdbc</module>
     <module>modules/postgresql</module>
+    <module>modules/mybatis</module>
     <module>modules/freemarker</module>
     <module>modules/undertow</module>
     <module>modules/mvc</module>
@@ -86,6 +88,18 @@
       <dependency>
         <groupId>org.protobeans</groupId>
         <artifactId>protobeans-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.protobeans</groupId>
+        <artifactId>protobeans-postgresql-jdbc</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.protobeans</groupId>
+        <artifactId>protobeans-mybatis</artifactId>
         <version>${project.version}</version>
       </dependency>
 

@@ -80,7 +80,7 @@
     <dependencies>
       <dependency>
         <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-postgresql</artifactId>
+        <artifactId>protobeans-mybatis</artifactId>
         <version>${protobeans.version}</version>
       </dependency>
 

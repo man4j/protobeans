@@ -7,8 +7,9 @@ import org.protobeans.postgresql.annotation.WithTransaction;
 import org.protobeans.security.model.AbstractProfile;
 import org.protobeans.security.service.ProfileService;
 import org.protobeans.webapp.example.entity.UserProfile;
-import org.protobeans.webapp.example.repository.UserProfileRepository;
+import org.protobeans.webapp.example.repository.UserProfileMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -18,29 +19,34 @@ public class UserProfileService implements ProfileService {
     private PasswordEncoder passwordEncoder;
     
     @Autowired
-    private UserProfileRepository userProfileRepository;
+    private UserProfileMapper userProfileMapper;
     
     @WithTransaction(readOnly=true)
     @Override
     public UserProfile getByLogin(String login) {
-        return userProfileRepository.findByEmail(login);
+        return userProfileMapper.findByEmail(login);
     }
     
     @WithTransaction(readOnly=true)
     public UserProfile getByToken(String token) {
-        return userProfileRepository.findByConfirmUuid(token);
+        return userProfileMapper.findByConfirmUuid(token);
     }
 
     @WithTransaction
     @Override
     public UserProfile update(AbstractProfile profile) {
-        return userProfileRepository.save((UserProfile) profile);
+        var userProfile = (UserProfile) profile;
+        if (userProfileMapper.update(userProfile) == 0) {
+            throw new UsernameNotFoundException(userProfile.getLogin());
+        }
+        return userProfile;
     }
     
     @WithTransaction
     public void updatePassword(String login, String newPassword) {
-        UserProfile p = userProfileRepository.findByEmail(login);
-        p.setPassword(passwordEncoder.encode(newPassword));
+        if (userProfileMapper.updatePassword(login, passwordEncoder.encode(newPassword)) == 0) {
+            throw new UsernameNotFoundException(login);
+        }
     }
 
     @WithTransaction
@@ -54,7 +60,7 @@ public class UserProfileService implements ProfileService {
         p.setConfirmed(isConfirmed);
         p.getRoles().addAll(Arrays.asList(roles));
         
-        userProfileRepository.save(p);
+        userProfileMapper.insert(p);
         
         return p;
     }

@@ -5,6 +5,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -60,6 +62,37 @@ public class SimpleControllerTest {
     @Test
     public void shouldWork() throws Exception {
         mockMvc.perform(MockMvcRequestBuilders.get("/signin")).andExpect(MockMvcResultMatchers.status().isOk());
+    }
+
+    @Test
+    public void shouldPersistProfilesAndPasswordChanges() {
+        var context = MvcInitializer.rootApplicationContext;
+        var profileService = context.getBean(UserProfileService.class);
+        var passwordEncoder = context.getBean(PasswordEncoder.class);
+        var transactionTemplate = context.getBean(TransactionTemplate.class);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            var admin = profileService.getByLogin("mylonglongname@gmail.com");
+            Assertions.assertEquals(Set.of("ROLE_ADMIN"), admin.getRoles());
+
+            var login = "mybatis-profile@example.com";
+            var profile = profileService.createAndSave(login, "initial", "MyBatis profile", false,
+                    "ROLE_USER", "ROLE_REVIEWER");
+            var saved = profileService.getByToken(profile.getConfirmUuid());
+            Assertions.assertEquals(login, saved.getLogin());
+            Assertions.assertEquals("MyBatis profile", saved.getUserName());
+            Assertions.assertEquals(Set.of("ROLE_USER", "ROLE_REVIEWER"), saved.getRoles());
+            Assertions.assertFalse(saved.isConfirmed());
+
+            profileService.updatePassword(login, "updated");
+            var updated = profileService.getByLogin(login);
+            Assertions.assertTrue(passwordEncoder.matches("updated", updated.getPassword()));
+            Assertions.assertEquals(saved.getConfirmUuid(), updated.getConfirmUuid());
+
+            var noRoles = profileService.createAndSave("mybatis-no-roles@example.com", "initial", "No roles", true);
+            Assertions.assertTrue(profileService.getByLogin(noRoles.getLogin()).getRoles().isEmpty());
+            status.setRollbackOnly();
+        });
     }
 
     @Test
@@ -315,8 +348,10 @@ public class SimpleControllerTest {
     
     @SuppressWarnings("resource")
     @Test
-    public void shouldWorkWithRest() throws InterruptedException, IOException {
-        int statusCode = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:8787/signin")).build(), BodyHandlers.discarding()).statusCode();
+    public void shouldServeSignInOverHttp() throws InterruptedException, IOException {
+        var port = MvcInitializer.rootApplicationContext.getEnvironment().getProperty("webapp.port", "28787");
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/signin")).build();
+        int statusCode = HttpClient.newHttpClient().send(request, BodyHandlers.discarding()).statusCode();
         
         Assertions.assertEquals(HttpStatus.OK.value(), statusCode);
     }

@@ -24,7 +24,7 @@
 
     <dependency>
       <groupId>org.protobeans</groupId>
-      <artifactId>protobeans-postgresql</artifactId>
+      <artifactId>protobeans-mybatis</artifactId>
     </dependency>
 
     <dependency>
@@ -76,11 +76,11 @@
           <execution>
             <phase>prepare-package</phase>
             <configuration>
-              <tasks>
+              <target>
                 <copy todir="${project.build.outputDirectory}" preservelastmodified="true" overwrite="true">
                   <fileset dir="src/main/resources" />
                 </copy>
-              </tasks>
+              </target>
             </configuration>
             <goals>
               <goal>run</goal>
