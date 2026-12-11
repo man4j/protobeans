@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.ott.InvalidOneTimeTokenException;
 import org.springframework.security.authentication.ott.OneTimeTokenAuthenticationToken;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,7 +25,7 @@ public class EmailSigninController {
             authenticationManager.authenticate(new OneTimeTokenAuthenticationToken(uuid));
 
             return "/email_confirmed";
-        } catch (BadCredentialsException _) {
+        } catch (BadCredentialsException | InvalidOneTimeTokenException _) {
             return "/expired_link";
         }
     }

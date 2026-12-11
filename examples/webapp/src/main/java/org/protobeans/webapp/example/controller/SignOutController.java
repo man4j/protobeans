@@ -2,8 +2,9 @@ package org.protobeans.webapp.example.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.RememberMeServices;
+import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
-import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,13 +19,15 @@ public class SignOutController {
     
     @Autowired HttpServletResponse servletResponse;
     
-    @Autowired TokenBasedRememberMeServices rememberMeServices;
+    @Autowired RememberMeServices rememberMeServices;
 
     @GetMapping
     String logout() {
-        new SecurityContextLogoutHandler().logout(servletRequest, servletResponse, SecurityContextHolder.getContext().getAuthentication());
-        
-        rememberMeServices.logout(servletRequest, servletResponse, SecurityContextHolder.getContext().getAuthentication());
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (rememberMeServices instanceof LogoutHandler handler) {
+            handler.logout(servletRequest, servletResponse, authentication);
+        }
+        new SecurityContextLogoutHandler().logout(servletRequest, servletResponse, authentication);
         
         return "redirect:/signin";
     }

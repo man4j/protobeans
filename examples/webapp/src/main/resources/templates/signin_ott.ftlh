@@ -15,7 +15,11 @@
         
         <div class="row">
           <div class="col-lg-8 col-lg-offset-2">
-            <@f.showErrorsBlock />
+            <#if RequestParameters.error??>
+              <div class="alert alert-danger" role="alert">
+                <@f.i18n 'SignInOttAuthentication.incorrectToken' 'Invalid one-time token' />
+              </div>
+            </#if>
           </div>
         </div>
         
@@ -28,12 +32,19 @@
                   <@f.formInput 'form.token' 'form-control' 'err form-control' 'placeholder="${f.fi18n("page.token", "Token")}" maxlength="50" autocomplete="off"' />
                 </div>
               </div>
+              <div class="checkbox">
+                <label for="remember-me">
+                  <input type="checkbox" id="remember-me" name="remember-me" value="true" />
+                  <@f.i18n 'page.signin.rememberMe' 'Remember Me' />
+                </label>
+              </div>
               <div class="row">
                 <div class="form-group col-xs-2">
                   <button type="submit" class="btn btn-success btn-lg" style="width:150%;"><@f.i18n 'page.signin.ok' 'OK' /></button>
                 </div>
               </div>
             </@f.form>
+            <p><a href="<@f.url '/signin' />"><@f.i18n 'page.signin.newToken' 'Get a new code' /></a></p>
           </div>
         </div>
       </div>

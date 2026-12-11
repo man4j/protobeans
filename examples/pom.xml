@@ -92,6 +92,12 @@
 
       <dependency>
         <groupId>org.protobeans</groupId>
+        <artifactId>protobeans-spring-session</artifactId>
+        <version>${protobeans.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.protobeans</groupId>
         <artifactId>protobeans-mail</artifactId>
         <version>${protobeans.version}</version>
       </dependency>

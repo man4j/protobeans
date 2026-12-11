@@ -9,7 +9,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
-    <maven.compiler.release>25</maven.compiler.release>
+    <maven.compiler.release>26</maven.compiler.release>
 
     <version.spring>7.0.1</version.spring>
     <version.spring.security>7.0.0</version.spring.security>
@@ -23,6 +23,7 @@
     <module>modules/postgresql-jdbc</module>
     <module>modules/postgresql</module>
     <module>modules/mybatis</module>
+    <module>modules/spring-session</module>
     <module>modules/freemarker</module>
     <module>modules/undertow</module>
     <module>modules/mvc</module>
@@ -100,6 +101,12 @@
       <dependency>
         <groupId>org.protobeans</groupId>
         <artifactId>protobeans-mybatis</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.protobeans</groupId>
+        <artifactId>protobeans-spring-session</artifactId>
         <version>${project.version}</version>
       </dependency>
 

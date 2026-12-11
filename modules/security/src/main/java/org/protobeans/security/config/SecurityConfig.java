@@ -21,6 +21,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
@@ -37,11 +38,13 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 
 @Configuration
@@ -113,7 +116,7 @@ public class SecurityConfig {
     
     @Bean
     @Order(100)
-    public SecurityFilterChain mvcChain(HttpSecurity http) throws Exception {     
+    public SecurityFilterChain mvcChain(HttpSecurity http, RememberMeServices activeRememberMeServices) throws Exception {
         var anonymousPatterns = ctx.getBeansWithAnnotation(Anonymous.class).values().stream().map(o -> AopUtils.getTargetClass(o).getAnnotation(Anonymous.class).value()).toArray(String[]::new);
         var permitAllPatterns = ctx.getBeansWithAnnotation(PermitAll.class).values().stream().map(o -> AopUtils.getTargetClass(o).getAnnotation(PermitAll.class).value()).toArray(String[]::new);
 
@@ -126,7 +129,8 @@ public class SecurityConfig {
                 c.requestMatchers(permitAllPatterns).permitAll()
                  .requestMatchers(anonymousPatterns).access(new DefaultAuthorizationManagerFactory<>().anonymous())
                  .anyRequest().authenticated())
-            .rememberMe(c -> c.rememberMeServices(rememberMeServices()).authenticationSuccessHandler(new CurrentUrlAuthenticationSuccessHandler()))
+            .rememberMe(c -> c.rememberMeServices(activeRememberMeServices)
+                              .authenticationSuccessHandler(new CurrentUrlAuthenticationSuccessHandler()))
             .securityContext(c -> c.requireExplicitSave(false))
             .sessionManagement(c -> c.sessionCreationPolicy(SessionCreationPolicy.ALWAYS))
             .exceptionHandling(c ->
@@ -141,8 +145,19 @@ public class SecurityConfig {
     }
     
     @Bean
+    @Fallback
     public TokenBasedRememberMeServices rememberMeServices() {
         var rememberMeServices = new TokenBasedRememberMeServices(rememberMeKey, new ProtobeansUserDetailsService(profileService)) {
+            @Override
+            public void onLoginSuccess(HttpServletRequest request, HttpServletResponse response,
+                                       Authentication successfulAuthentication) {
+                // Эта cookie при восстановлении входа подтверждает именно парольный фактор.
+                if (successfulAuthentication.getAuthorities().stream()
+                        .anyMatch(authority -> FactorGrantedAuthority.PASSWORD_AUTHORITY.equals(authority.getAuthority()))) {
+                    super.onLoginSuccess(request, response, successfulAuthentication);
+                }
+            }
+
             @Override
             protected Authentication createSuccessfulAuthentication(HttpServletRequest request, UserDetails user) {
                 var grantedAuthorities = new ArrayList<GrantedAuthority>(user.getAuthorities());

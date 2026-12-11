@@ -34,12 +34,6 @@
                   <@f.formInput 'form.password' 'form-control' 'err form-control' 'placeholder="${f.fi18n("page.signin.password", "Password")}" maxlength="50" autocomplete="off"' />
                 </div>
               </div>
-              <div class="checkbox">
-                <label for="rememberMe" style="color:grey;">
-                  <@f.formCheckbox 'form.rememberMe' />
-                  <@f.i18n 'page.signin.rememberMe' 'Remember Me' />
-                </label>
-              </div>
               <div class="row">
                 <div class="form-group col-xs-2">
                   <button type="submit" class="btn btn-success btn-lg" style="width:150%;"><@f.i18n 'page.signin.ok' 'OK' /></button>
