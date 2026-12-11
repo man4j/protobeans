@@ -1,8 +1,15 @@
-/.settings/
-/.project
-/.serena/
-/target/
-.idea/
+# Maven
+target/
 /maven/
-/.DS_Store
 /settings.xml
+
+# Локальные настройки IDE и инструментов
+.settings/
+.project
+.classpath
+.idea/
+/.serena/
+.DS_Store
+
+# Артефакты циклов ревью
+.*-review-loop/
