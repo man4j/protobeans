@@ -37,6 +37,17 @@ springdoc для Spring MVC без запуска Spring Boot. По умолча
 Транзакция откатывается в том числе при проверяемых исключениях. Для программного
 управления используйте `pgTransactionTemplate`.
 
+## Очистка пароля после входа
+
+При обновлении реализуйте `eraseCredentials()` в своих классах `AbstractProfile`
+и пересоберите приложение. В примере [UserProfile](examples/webapp/src/main/java/org/protobeans/webapp/example/entity/UserProfile.java)
+этот метод присваивает `password = null`. После успешного входа Spring Security
+очищает пароль в токене и хеш в профиле пользователя.
+
+Если `ProfileService` кеширует профили, возвращайте для аутентификации отдельный экземпляр,
+чтобы очистка не затронула кеш. При смене пароля `@CurrentPassword` получает актуальный
+хеш через `ProfileService.getByLogin()`.
+
 ## HTTP-сессии в PostgreSQL
 
 Добавьте зависимость `org.protobeans:protobeans-spring-session` и аннотацию

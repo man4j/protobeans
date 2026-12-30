@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import org.protobeans.core.annotation.InjectFrom;
@@ -28,9 +29,11 @@ import io.undertow.server.handlers.proxy.LoadBalancingProxyClient;
 import io.undertow.server.handlers.proxy.ProxyHandler;
 import io.undertow.server.handlers.resource.ClassPathResourceManager;
 import io.undertow.servlet.Servlets;
+import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.DeploymentManager;
 import io.undertow.servlet.api.ServletContainerInitializerInfo;
 import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.servlet.MultipartConfigElement;
 import jakarta.servlet.ServletContainerInitializer;
 import jakarta.servlet.ServletException;
@@ -67,11 +70,27 @@ public class UndertowConfig {
     @Autowired(required = false)
     private List<Class<? extends WebApplicationInitializer>> springInitializers = new ArrayList<>();
 
-    @SuppressWarnings("resource")
+    private final DeploymentInfo deploymentInfo = Servlets.deployment();
+    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private DeploymentManager manager;
+    private Undertow server;
+
     @PostConstruct
     public void start() throws ServletException {
-        var deploymentInfo = Servlets.deployment();
-        
+        try {
+            startServer();
+        } catch (ServletException | RuntimeException | Error failure) {
+            // Spring does not invoke @PreDestroy when @PostConstruct fails.
+            try {
+                stop();
+            } catch (Exception cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
+        }
+    }
+
+    private void startServer() throws ServletException {
         deploymentInfo.setContextPath("/")
                       .setDeploymentName("app.war")
                       .setClassLoader(this.getClass().getClassLoader())
@@ -81,7 +100,7 @@ public class UndertowConfig {
                       .setDefaultMultipartConfig(new MultipartConfigElement(uploadLocation, maxFileSizeMb * 1024 * 1024, 
                                                                                                                     maxRequestSizeMb * 1024 * 1024, 
                                                                                                                     fileSizeThresholdMb * 1024 * 1024))
-                      .setExecutor(Executors.newVirtualThreadPerTaskExecutor());
+                      .setExecutor(executor);
 
         if (!errorPage.isEmpty()) {
             deploymentInfo.addErrorPage(Servlets.errorPage(errorPage));
@@ -159,8 +178,6 @@ public class UndertowConfig {
 
         Builder builder = Undertow.builder().addHttpListener(Integer.parseInt(port), host);
         
-        log.info("Undertow started on the port: " + port);
-
         int iWorkerThreads = Integer.parseInt(workerThreads);
         int iIoThreads = Integer.parseInt(ioThreads);
 
@@ -174,9 +191,42 @@ public class UndertowConfig {
             builder.setIoThreads(iIoThreads);
         }
         
-        DeploymentManager manager = Servlets.defaultContainer().addDeployment(deploymentInfo);
-        manager.deploy();                
+        manager = Servlets.defaultContainer().addDeployment(deploymentInfo);
+        manager.deploy();
         encodingHandler.setNext(manager.start());
-        builder.setHandler(firstHandler).build().start();
+        server = builder.setHandler(firstHandler).build();
+        server.start();
+        log.info("Undertow started on the port: {}", port);
+    }
+
+    @PreDestroy
+    public void stop() throws ServletException {
+        try (executor) {
+            try {
+                if (server != null) {
+                    server.stop();
+                }
+            } finally {
+                if (manager != null) {
+                    undeploy();
+                }
+            }
+        }
+    }
+
+    private void undeploy() throws ServletException {
+        try {
+            if (manager.getState() == DeploymentManager.State.STARTED) {
+                manager.stop();
+            }
+        } finally {
+            if (manager.getState() != DeploymentManager.State.UNDEPLOYED) {
+                manager.undeploy();
+            }
+            var container = Servlets.defaultContainer();
+            if (container.getDeployment(deploymentInfo.getDeploymentName()) == manager) {
+                container.removeDeployment(deploymentInfo);
+            }
+        }
     }
 }

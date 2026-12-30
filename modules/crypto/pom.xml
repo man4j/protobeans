@@ -12,20 +12,22 @@
   <packaging>jar</packaging>
 
   <properties>
+    <!-- Match the Bouncy Castle jars bundled with the CryptoPro Java CSP distribution. -->
     <version.ru.crypto>5.0.47527-A</version.ru.crypto>
+    <version.bouncycastle>1.78.1</version.bouncycastle>
   </properties>
 
   <dependencies>
     <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcpkix-jdk18on</artifactId>
-      <version>1.78.1</version>
+      <version>${version.bouncycastle}</version>
     </dependency>
 
     <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcprov-jdk18on</artifactId>
-      <version>1.78.1</version>
+      <version>${version.bouncycastle}</version>
     </dependency>
 
     <dependency>

@@ -24,7 +24,9 @@ public class UserProfileService implements ProfileService {
     @WithTransaction(readOnly=true)
     @Override
     public UserProfile getByLogin(String login) {
-        return userProfileMapper.findByEmail(login);
+        // Spring Security clears the password on login. Keep the MyBatis session cache intact.
+        var profile = userProfileMapper.findByEmail(login);
+        return profile == null ? null : new UserProfile(profile);
     }
     
     @WithTransaction(readOnly=true)

@@ -24,14 +24,11 @@ public class CurrentPasswordValidator implements ConstraintValidator<CurrentPass
     public boolean isValid(String password, ConstraintValidatorContext context) {
         if (password == null || password.trim().isEmpty()) return true;
         
-        var profile = securityService.getCurrentUser();
-        if (profile == null) {
+        var currentUser = securityService.getCurrentUser();
+        if (currentUser == null) {
             return false;
         }
-        if (profile.getPassword() == null) {
-            // A principal restored from a persistent session has no password hash.
-            profile = profileService.getByLogin(profile.getLogin());
-        }
+        var profile = profileService.getByLogin(currentUser.getLogin());
         return profile != null && profile.getPassword() != null
                 && passwordEncoder.matches(password, profile.getPassword());
     }

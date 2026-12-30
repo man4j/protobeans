@@ -6,8 +6,10 @@ import java.util.Set;
 import org.protobeans.security.model.AbstractProfile;
 
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+@NoArgsConstructor
 public class UserProfile implements AbstractProfile {
     @Getter
     @Setter
@@ -32,6 +34,20 @@ public class UserProfile implements AbstractProfile {
     @Getter
     @Setter
     private String userName;
+
+    public UserProfile(UserProfile source) {
+        email = source.email;
+        roles = new HashSet<>(source.roles);
+        password = source.password;
+        confirmUuid = source.confirmUuid;
+        confirmed = source.confirmed;
+        userName = source.userName;
+    }
+
+    @Override
+    public void eraseCredentials() {
+        password = null;
+    }
 
     @Override
     public String getLogin() {

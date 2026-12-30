@@ -32,6 +32,7 @@ import org.springframework.core.convert.ConversionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.ott.GenerateOneTimeTokenRequest;
@@ -61,9 +62,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated;
@@ -223,6 +226,42 @@ public class SimpleControllerTest {
     }
 
     @Test
+    @Transactional
+    public void shouldEraseCredentialsWithoutBreakingRepeatLogin() {
+        var manager = MvcInitializer.rootApplicationContext.getBean(AuthenticationManager.class);
+        for (int i = 0; i < 2; i++) {
+            var auth = manager.authenticate(UsernamePasswordAuthenticationToken.unauthenticated(
+                    "mylonglongname@gmail.com", "123456"));
+            assertPasswordOnlyAuthority(auth);
+            assertCredentialsErased(auth);
+        }
+    }
+
+    @Test
+    @Transactional
+    public void shouldCheckCurrentPasswordWithoutSessionHash() throws Exception {
+        var profiles = MvcInitializer.rootApplicationContext.getBean(UserProfileService.class);
+        var profile = profiles.createAndSave("change-password@example.com", "original", "Test", true);
+        profile.eraseCredentials();
+        var auth = new OneTimeTokenAuthentication(profile, List.of(
+                FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.PASSWORD_AUTHORITY),
+                FactorGrantedAuthority.fromAuthority(FactorGrantedAuthority.OTT_AUTHORITY)));
+
+        for (var oldPassword : List.of("wrong", " ", "original")) {
+            var result = mockMvc.perform(MockMvcRequestBuilders.post("/change_password")
+                            .with(authentication(auth)).with(csrf())
+                            .param("oldPassword", oldPassword)
+                            .param("password", "updated")
+                            .param("confirmPassword", "updated"))
+                   .andReturn();
+            Assertions.assertEquals(oldPassword.equals("original") ? "/change_success" : "/change_password",
+                    result.getModelAndView().getViewName());
+        }
+        var encoder = MvcInitializer.rootApplicationContext.getBean(PasswordEncoder.class);
+        Assertions.assertTrue(encoder.matches("updated", profiles.getByLogin(profile.getLogin()).getPassword()));
+    }
+
+    @Test
     public void shouldIssueFallbackRememberMeCookieOnlyWithPassword() {
         var context = MvcInitializer.rootApplicationContext;
         var rememberMe = context.getBean(TokenBasedRememberMeServices.class);
@@ -238,9 +277,18 @@ public class SimpleControllerTest {
         Assertions.assertNull(ottOnlyResponse.getCookie("remember-me"));
 
         var bothFactorsResponse = new MockHttpServletResponse();
-        rememberMe.loginSuccess(request, bothFactorsResponse,
-                new OneTimeTokenAuthentication(userDetails, Set.of(ottAuthority, passwordAuthority)));
-        Assertions.assertNotNull(bothFactorsResponse.getCookie("remember-me"));
+        var bothFactors = new OneTimeTokenAuthentication(userDetails, Set.of(ottAuthority, passwordAuthority));
+        bothFactors.eraseCredentials();
+        assertCredentialsErased(bothFactors);
+        rememberMe.loginSuccess(request, bothFactorsResponse, bothFactors);
+        var cookie = bothFactorsResponse.getCookie("remember-me");
+        Assertions.assertNotNull(cookie);
+        var returning = new MockHttpServletRequest();
+        returning.setCookies(cookie);
+        var restored = rememberMe.autoLogin(returning, new MockHttpServletResponse());
+        Assertions.assertNotNull(restored);
+        Assertions.assertEquals(userDetails.getUsername(), restored.getName());
+        assertPasswordOnlyAuthority(restored);
     }
 
     @Test
@@ -550,7 +598,14 @@ public class SimpleControllerTest {
         return securityFilterChain.getFilters(path).stream().anyMatch(filterType::isInstance);
     }
 
+    private void assertCredentialsErased(Authentication authentication) {
+        var profile = Assertions.assertInstanceOf(UserProfile.class, authentication.getPrincipal());
+        Assertions.assertTrue(authentication.getCredentials() == null, "Authentication retained credentials");
+        Assertions.assertTrue(profile.getPassword() == null, "Principal retained the password hash");
+    }
+
     private void assertMfaAuthorities(Authentication authentication) {
+        assertCredentialsErased(authentication);
         var authorities = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();

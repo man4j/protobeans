@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.session.security.web.authentication.SpringSessionRememberMeServices;
 
-@Configuration(proxyBeanMethods = false)
+@Configuration
 @InjectFrom(EnableSpringSessionRememberMe.class)
 public class SpringSessionRememberMeConfig {
     private String parameterName;

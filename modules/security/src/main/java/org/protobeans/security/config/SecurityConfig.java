@@ -84,8 +84,6 @@ public class SecurityConfig {
         providers.add(daoProvider);
 
         var pm = new ProviderManager(providers);
-        
-        pm.setEraseCredentialsAfterAuthentication(false);
         pm.setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher());
         
         return pm;

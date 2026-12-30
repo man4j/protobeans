@@ -21,7 +21,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
-@Configuration(proxyBeanMethods = false)
+@Configuration
 public class PostgreSqlSessionConfig {
     @Bean
     public GenericConversionService springSessionConversionService() {

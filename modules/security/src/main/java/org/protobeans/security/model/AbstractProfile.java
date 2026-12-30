@@ -37,11 +37,6 @@ public interface AbstractProfile extends UserDetails, CredentialsContainer {
     }
     
     @Override
-    default void eraseCredentials() {
-        //empty
-    }
-    
-    @Override
     default boolean isAccountNonExpired() {
         return true;
     }
