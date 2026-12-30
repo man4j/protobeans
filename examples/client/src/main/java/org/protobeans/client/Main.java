@@ -10,7 +10,9 @@ import org.springframework.security.core.AuthenticationException;
 public class Main {
     @SuppressWarnings("unused")
     public static void main(String[] args) {
-        var api = new ExchangeFactory().create("http://localhost:8787", ApiExchange.class, "mylonglongname@gmail.com", "123456");
+        var baseUrl = "http://localhost:" + System.getProperty("webapp.port", "28787");
+        var factory = new ExchangeFactory();
+        var api = factory.create(baseUrl, ApiExchange.class, "mylonglongname@gmail.com", "123456");
         
         try {
             api.saveDocument(new Document("123"));
@@ -42,7 +44,7 @@ public class Main {
             System.out.println("Авторизация не пройдена"); // просто логируем
         }
         
-        api = new ExchangeFactory().create("http://localhost:8787", ApiExchange.class, "fake_name", "fake_password");
+        api = factory.create(baseUrl, ApiExchange.class, "fake_name", "fake_password");
         
         try {
             api.saveDocument(new Document("123"));

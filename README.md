@@ -1,11 +1,49 @@
 # protobeans
 
+## Сборка и версии
+
+Обычная сборка `mvn clean verify` включает только библиотеки. Профиль `examples` добавляет
+примеры в ту же сборку Maven. Они используют локальные модули без предварительного
+`mvn install`, наследуют версии зависимостей из корневого POM и пропускают публикацию.
+
+```bash
+mvn -Pexamples clean test-compile
+mvn -Pexamples -pl examples/webapp -am test
+```
+
+Для тестов webapp нужен отдельный PostgreSQL. Порт базы задаётся через `-Dwebapp.db.port`.
+Приложение webapp и пример client по умолчанию используют порт `28787`.
+Для другого порта передайте обоим процессам одинаковое значение `-Dwebapp.port`.
+
+Для смены версии всех модулей и примеров запустите `./update_child_modules.sh 7.1.2`
+с нужной версией. Если версия уже изменена в корневом POM, запустите скрипт без аргументов.
+
+## Swagger UI
+
+Добавьте `@EnableSwagger3` рядом с `@EnableMvc`. Аннотация подключает конфигурации
+springdoc для Spring MVC без запуска Spring Boot. По умолчанию `/swagger-ui.html`
+перенаправляет на `/swagger-ui/index.html`, а спецификация доступна по `/v3/api-docs`.
+В webapp фильтр `springdoc.pathsToMatch=/api/**` задан в `application.properties`,
+который приложение подключает через `@PropertySource`.
+
+## Транзакции PostgreSQL и MyBatis
+
+Для приложения достаточно `@EnableMyBatis`. Базовая конфигурация `PostgreSqlJdbcConfig`
+из модуля `postgresql-jdbc` создаёт `pgDataSource`, запускает миграции `pgFlyway`
+и регистрирует `pgTransactionManager` и `pgTransactionTemplate`. После миграций
+`MyBatisConfig` создаёт фабрику и шаблон сессий MyBatis на том же источнике данных.
+
+Для декларативных транзакций используйте `@WithTransaction` на методе Spring-бина.
+Транзакция откатывается в том числе при проверяемых исключениях. Для программного
+управления используйте `pgTransactionTemplate`.
+
 ## HTTP-сессии в PostgreSQL
 
 Добавьте зависимость `org.protobeans:protobeans-spring-session` и аннотацию
 `@EnablePostgreSqlSession` на класс конфигурации приложения. Spring Session использует
-PostgreSQL `DataSource` и его `PlatformTransactionManager`. Оба бина предоставляют
-`@EnableMyBatis` и `@EnablePostgreSql`. Для отдельной базы сессий отметьте её источник
+PostgreSQL `DataSource` и его `PlatformTransactionManager`. Оба бина предоставляет
+`@EnableMyBatis`. Если вы настраиваете их самостоятельно, подключите драйвер PostgreSQL
+в приложении. Для отдельной базы сессий отметьте её источник
 `@SpringSessionDataSource`, а соответствующий менеджер транзакций `@SpringSessionTransactionManager`.
 В связке с ProtoBeans MVC и Undertow фильтр Spring Session регистрируется перед Spring Security.
 

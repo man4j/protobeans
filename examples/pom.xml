@@ -1,21 +1,19 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>org.protobeans</groupId>
+
+  <parent>
+    <groupId>org.protobeans</groupId>
+    <artifactId>protobeans-parent</artifactId>
+    <version>7.1.1</version>
+    <relativePath>../pom.xml</relativePath>
+  </parent>
+
   <artifactId>examples-parent</artifactId>
-  <version>0.0.1-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <properties>
-    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    
-    <maven.compiler.release>26</maven.compiler.release>
-    
-    <protobeans.version>7.0.1</protobeans.version>
-    <version.spring>7.0.1</version.spring>
-    <version.spring.security>7.0.0</version.spring.security>
-    <version.jackson>3.0.2</version.jackson>
-    <version.junit>6.0.1</version.junit>
+    <skipTests>false</skipTests>
+    <maven.deploy.skip>true</maven.deploy.skip>
   </properties>
 
   <modules>
@@ -26,166 +24,14 @@
     <module>undertow</module>
     <module>kafka</module>
   </modules>
-  
-  <dependencies>
-    <dependency>
-      <groupId>org.projectlombok</groupId>
-      <artifactId>lombok</artifactId>
-      <version>1.18.42</version>
-    </dependency>
-  
-    <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-api</artifactId>
-      <version>2.0.17</version>
-    </dependency>
-
-    <dependency>
-      <groupId>ch.qos.logback</groupId>
-      <artifactId>logback-classic</artifactId>
-      <version>1.5.21</version>
-    </dependency>
-
-    <dependency>
-      <groupId>org.codehaus.janino</groupId>
-      <artifactId>janino</artifactId>
-      <version>3.1.12</version>
-    </dependency>
-
-    <!-- JUnit -->
-    <dependency>
-      <groupId>org.junit.jupiter</groupId>
-      <artifactId>junit-jupiter-engine</artifactId>
-      <version>${version.junit}</version>
-      <scope>test</scope>
-    </dependency>
-
-    <dependency>
-      <groupId>org.junit.platform</groupId>
-      <artifactId>junit-platform-launcher</artifactId>
-      <version>${version.junit}</version>
-      <scope>test</scope>
-    </dependency>
-
-    <!-- for Spring MVC TestFramework -->
-    <dependency>
-      <groupId>org.skyscreamer</groupId>
-      <artifactId>jsonassert</artifactId>
-      <version>1.5.3</version>
-      <scope>test</scope>
-    </dependency>
-  </dependencies>
 
   <dependencyManagement>
     <dependencies>
       <dependency>
         <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-mybatis</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-security</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-spring-session</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-mail</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-kafka</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-i18n</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-undertow</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-freemarker</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-exchange</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.protobeans</groupId>
-        <artifactId>protobeans-scheduler</artifactId>
-        <version>${protobeans.version}</version>
-      </dependency>
-      
-      <!-- example module -->   
-      <dependency>
-        <groupId>org.protobeans</groupId>
         <artifactId>protobeans-http-client</artifactId>
-        <version>0.0.1-SNAPSHOT</version>
-      </dependency>
-
-      <dependency>
-        <groupId>jakarta.validation</groupId>
-        <artifactId>jakarta.validation-api</artifactId>
-        <version>3.1.1</version>
-      </dependency>
-
-      <dependency>
-        <groupId>io.swagger.core.v3</groupId>
-        <artifactId>swagger-annotations-jakarta</artifactId>
-        <version>2.2.41</version>
-      </dependency>
-
-      <!-- for Spring MVC TestFramework -->
-      <dependency>
-        <groupId>org.springframework</groupId>
-        <artifactId>spring-test</artifactId>
-        <version>${version.spring}</version>
-        <scope>test</scope>
-      </dependency>
-
-      <dependency>
-        <groupId>org.springframework.security</groupId>
-        <artifactId>spring-security-test</artifactId>
-        <version>${version.spring.security}</version>
-        <scope>test</scope>
+        <version>${project.version}</version>
       </dependency>
     </dependencies>
   </dependencyManagement>
-
-  <build>
-    <plugins>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-compiler-plugin</artifactId>
-        <version>3.14.1</version>
-        <configuration>
-          <compilerArgs>
-            <arg>-parameters</arg>
-          </compilerArgs>
-        </configuration>
-      </plugin>
-    </plugins>
-  </build>
 </project>

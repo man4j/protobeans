@@ -1,7 +1,6 @@
 package org.protobeans.exchange;
 
-import java.io.IOException;
-import java.net.URI;
+import java.io.InputStreamReader;
 import java.net.http.HttpClient;
 import java.net.http.HttpClient.Redirect;
 import java.nio.charset.StandardCharsets;
@@ -17,20 +16,16 @@ import javax.net.ssl.X509TrustManager;
 import org.protobeans.exchange.exception.NotFoundException;
 import org.protobeans.exchange.exception.RestResultException;
 import org.protobeans.exchange.model.RestResult;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
-import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.http.converter.StringHttpMessageConverter;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import org.springframework.web.client.HttpStatusCodeException;
-import org.springframework.web.client.ResponseErrorHandler;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClient.Builder;
+import org.springframework.web.client.RestClient.ResponseSpec.ErrorHandler;
 import org.springframework.web.client.support.RestClientAdapter;
 import org.springframework.web.service.invoker.HttpServiceProxyFactory;
 
@@ -69,35 +64,32 @@ public class ExchangeFactory {
         return factory.createClient(cls);
     }
     
-    protected ResponseErrorHandler getErrorhandler() {
+    protected ErrorHandler getErrorHandler() {
         var mapper = ProtobeansHttpInterfaceUtils.mapper();
-        
-        return new DefaultResponseErrorHandler() {
-            @Override
-            protected void handleError(ClientHttpResponse response, HttpStatusCode statusCode, URI url, HttpMethod method) throws IOException {
-                try {
-                    super.handleError(response, statusCode, url, method);
-                } catch (HttpStatusCodeException ex) {
-                    if (statusCode == HttpStatus.FORBIDDEN) {
-                        throw new AccessDeniedException(response.getStatusText());
-                    }
-                    
-                    if (statusCode == HttpStatus.UNAUTHORIZED) {
-                        throw new BadCredentialsException(response.getStatusText());
-                    }
-                    
-                    var rr = mapper.readValue(ex.getResponseBodyAsString(), RestResult.class);
-                    
-                    if (statusCode == HttpStatus.NOT_FOUND) {
-                        throw new NotFoundException(rr.getGlobalErrors().get(0));
-                    }
-                    
-                    throw new RestResultException(statusCode, rr);
+
+        return (_, response) -> {
+            var statusCode = response.getStatusCode();
+
+            if (statusCode == HttpStatus.FORBIDDEN) {
+                throw new AccessDeniedException(response.getStatusText());
+            }
+
+            if (statusCode == HttpStatus.UNAUTHORIZED) {
+                throw new BadCredentialsException(response.getStatusText());
+            }
+
+            try (var in = new InputStreamReader(response.getBody(), StandardCharsets.UTF_8)) {
+                var result = mapper.readValue(in, RestResult.class);
+
+                if (statusCode == HttpStatus.NOT_FOUND) {
+                    throw new NotFoundException(result.getGlobalErrors().get(0));
                 }
+
+                throw new RestResultException(statusCode, result);
             }
         };
     }
-    
+
     protected RestClient restClient(String baseUrl, String token) {
         var builder = builder(baseUrl);
         
@@ -136,15 +128,13 @@ public class ExchangeFactory {
                                           .followRedirects(Redirect.ALWAYS)
                                           .build();
         
-        var errorHandler = getErrorhandler();
-        
         var builder = RestClient.builder().configureMessageConverters(c -> {
                                               c.registerDefaults()
                                                .withStringConverter(new StringHttpMessageConverter(StandardCharsets.UTF_8))
                                                .withJsonConverter(new JacksonJsonHttpMessageConverter(ProtobeansHttpInterfaceUtils.mapper())).build();
                                           })
                                           .requestFactory(new JdkClientHttpRequestFactory(httpClient))
-                                          .defaultStatusHandler(errorHandler)
+                                          .defaultStatusHandler(HttpStatusCode::isError, getErrorHandler())
                                           .baseUrl(baseUrl);
         return builder;
     }

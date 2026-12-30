@@ -4,41 +4,36 @@
   <parent>
     <groupId>org.protobeans</groupId>
     <artifactId>protobeans-parent</artifactId>
-    <version>7.0.1</version>
+    <version>7.1.1</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
 
   <artifactId>protobeans-crypto</artifactId>
   <packaging>jar</packaging>
-  
+
   <properties>
     <version.ru.crypto>5.0.47527-A</version.ru.crypto>
   </properties>
 
   <dependencies>
     <dependency>
-      <groupId>org.protobeans</groupId>
-      <artifactId>protobeans-core</artifactId>
-    </dependency>
-    
-    <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcpkix-jdk18on</artifactId>
       <version>1.78.1</version>
     </dependency>
-    
+
     <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcprov-jdk18on</artifactId>
       <version>1.78.1</version>
     </dependency>
-    
+
     <dependency>
       <groupId>ru.crypto</groupId>
       <artifactId>cades</artifactId>
       <version>${version.ru.crypto}</version>
     </dependency>
-        
+
     <dependency>
       <groupId>ru.crypto</groupId>
       <artifactId>ades-core</artifactId>
@@ -68,14 +63,8 @@
       <artifactId>jcprevtools</artifactId>
       <version>${version.ru.crypto}</version>
     </dependency>
-
-    <dependency>
-      <groupId>ru.crypto</groupId>
-      <artifactId>jcprevtools</artifactId>
-      <version>${version.ru.crypto}</version>
-    </dependency>
   </dependencies>
-  
+
   <repositories>
     <repository>
       <id>crypto</id>

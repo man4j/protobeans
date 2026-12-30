@@ -1,15 +1,35 @@
 # Maven
 target/
+*.versionsBackup
+dependency-reduced-pom.xml
+.flattened-pom.xml
+pom.xml.releaseBackup
+release.properties
 /maven/
 /settings.xml
+
+# Локальные настройки приложения
+.env
+.env.local
+.dbeaver-data-sources.xml
 
 # Локальные настройки IDE и инструментов
 .settings/
 .project
 .classpath
+.factorypath
+.apt_generated/
+.apt_generated_tests/
 .idea/
+*.iml
 /.serena/
 .DS_Store
+
+# Логи и дампы JVM
+*.log
+*.hprof
+hs_err_pid*
+replay_pid*
 
 # Артефакты циклов ревью
 .*-review-loop/

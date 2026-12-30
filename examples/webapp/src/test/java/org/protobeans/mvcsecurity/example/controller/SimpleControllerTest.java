@@ -16,6 +16,11 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.protobeans.client.ApiExchange;
+import org.protobeans.client.model.Document;
+import org.protobeans.exchange.ExchangeFactory;
+import org.protobeans.exchange.exception.NotFoundException;
+import org.protobeans.exchange.exception.RestResultException;
 import org.protobeans.mvc.config.MvcInitializer;
 import org.protobeans.security.service.ProfileService;
 import org.protobeans.security.service.ProtobeansUserDetailsService;
@@ -26,6 +31,8 @@ import org.protobeans.webapp.example.service.UserProfileService;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.ott.GenerateOneTimeTokenRequest;
 import org.springframework.security.authentication.ott.OneTimeTokenAuthentication;
@@ -55,6 +62,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -84,17 +92,42 @@ public class SimpleControllerTest {
     }
 
     @Test
+    public void shouldServeSwaggerUiAndDocumentApiWithoutLogin() throws Exception {
+        mockMvc.perform(MockMvcRequestBuilders.get("/swagger-ui.html"))
+               .andExpect(MockMvcResultMatchers.status().is3xxRedirection())
+               .andExpect(MockMvcResultMatchers.redirectedUrl("/swagger-ui/index.html"));
+
+        mockMvc.perform(MockMvcRequestBuilders.get("/swagger-ui/index.html"))
+               .andExpect(MockMvcResultMatchers.status().isOk())
+               .andExpect(result -> Assertions.assertTrue(
+                       result.getResponse().getContentAsString().contains("swagger-initializer.js")));
+
+        var mapper = MvcInitializer.rootApplicationContext.getBean(JsonMapper.class);
+        var config = mockMvc.perform(MockMvcRequestBuilders.get("/v3/api-docs/swagger-config"))
+                            .andExpect(MockMvcResultMatchers.status().isOk())
+                            .andReturn().getResponse();
+        Assertions.assertEquals("/v3/api-docs", mapper.readTree(config.getContentAsByteArray()).path("url").asString());
+
+        var docs = mockMvc.perform(MockMvcRequestBuilders.get("/v3/api-docs"))
+                          .andExpect(MockMvcResultMatchers.status().isOk())
+                          .andReturn().getResponse();
+        var paths = mapper.readTree(docs.getContentAsByteArray()).path("paths");
+        Assertions.assertTrue(paths.path("/api/documents/getDocument").has("get"));
+        Assertions.assertTrue(paths.path("/api/documents/saveDocument").has("post"));
+    }
+
+    @Test
     public void shouldPersistProfilesAndPasswordChanges() {
         var context = MvcInitializer.rootApplicationContext;
         var profileService = context.getBean(UserProfileService.class);
         var passwordEncoder = context.getBean(PasswordEncoder.class);
         var transactionTemplate = context.getBean(TransactionTemplate.class);
+        var login = "mybatis-profile@example.com";
 
         transactionTemplate.executeWithoutResult(status -> {
             var admin = profileService.getByLogin("mylonglongname@gmail.com");
             Assertions.assertEquals(Set.of("ROLE_ADMIN"), admin.getRoles());
 
-            var login = "mybatis-profile@example.com";
             var profile = profileService.createAndSave(login, "initial", "MyBatis profile", false,
                     "ROLE_USER", "ROLE_REVIEWER");
             var saved = profileService.getByToken(profile.getConfirmUuid());
@@ -112,6 +145,8 @@ public class SimpleControllerTest {
             Assertions.assertTrue(profileService.getByLogin(noRoles.getLogin()).getRoles().isEmpty());
             status.setRollbackOnly();
         });
+
+        Assertions.assertNull(profileService.getByLogin(login));
     }
 
     @Test
@@ -466,10 +501,32 @@ public class SimpleControllerTest {
     }
     
     @SuppressWarnings("resource")
+    private String webappUrl() {
+        var port = MvcInitializer.rootApplicationContext.getEnvironment().getProperty("webapp.port", "28787");
+        return "http://127.0.0.1:" + port;
+    }
+
+    @Test
+    public void shouldMapDocumentApiResponsesToClientExceptions() {
+        var factory = new ExchangeFactory();
+        var api = factory.create(webappUrl(), ApiExchange.class, "mylonglongname@gmail.com", "123456");
+        Assertions.assertEquals("1", api.getDocument("1").getContent());
+
+        var invalid = Assertions.assertThrows(RestResultException.class, () -> api.saveDocument(new Document("")));
+        Assertions.assertEquals(HttpStatus.BAD_REQUEST, invalid.getHttpStatus());
+        Assertions.assertFalse(invalid.getRestResult().getFieldErrors().isEmpty());
+
+        var missing = Assertions.assertThrows(NotFoundException.class, () -> api.getDocument("123"));
+        Assertions.assertEquals("Документ не найден", missing.getMessage());
+        Assertions.assertThrows(AccessDeniedException.class, api::superSecuredMethod);
+
+        var unauthorized = factory.create(webappUrl(), ApiExchange.class, "fake_name", "fake_password");
+        Assertions.assertThrows(BadCredentialsException.class, () -> unauthorized.getDocument("1"));
+    }
+
     @Test
     public void shouldStoreTheHttpSessionInPostgreSql() throws InterruptedException, IOException {
-        var port = MvcInitializer.rootApplicationContext.getEnvironment().getProperty("webapp.port", "28787");
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/signin")).build();
+        var request = HttpRequest.newBuilder(URI.create(webappUrl() + "/signin")).build();
         var response = HttpClient.newHttpClient().send(request, BodyHandlers.discarding());
 
         Assertions.assertEquals(HttpStatus.OK.value(), response.statusCode());

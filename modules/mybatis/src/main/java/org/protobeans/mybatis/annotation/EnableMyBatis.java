@@ -20,7 +20,7 @@ public @interface EnableMyBatis {
 
     String dbPort() default "5432";
 
-    /** PostgreSQL database name, as in {@code EnablePostgreSql}. */
+    /** PostgreSQL database name. */
     String schema();
 
     String user();

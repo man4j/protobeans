@@ -17,6 +17,7 @@ import org.protobeans.mvc.util.GlobalModelAttribute;
 import org.protobeans.mvc.util.PathUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.MessageSource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -33,6 +34,7 @@ import org.springframework.validation.beanvalidation.MessageSourceResourceBundle
 import org.springframework.validation.beanvalidation.MethodValidationPostProcessor;
 import org.springframework.web.WebApplicationInitializer;
 import org.springframework.web.context.ConfigurableWebApplicationContext;
+import org.springframework.web.context.support.ServletContextAwareProcessor;
 import org.springframework.web.multipart.MultipartResolver;
 import org.springframework.web.multipart.support.StandardServletMultipartResolver;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -45,6 +47,7 @@ import org.springframework.web.servlet.i18n.CookieLocaleResolver;
 import org.springframework.web.servlet.i18n.LocaleChangeInterceptor;
 
 import jakarta.annotation.PostConstruct;
+import jakarta.servlet.ServletContext;
 import tools.jackson.databind.json.JsonMapper;
 
 
@@ -82,7 +85,6 @@ public class MvcConfig implements WebMvcConfigurer {
         var dashedResourcesUrl = PathUtils.dashedPath(resourcesUrl);
         var lastModified = FileUtils.getLastModified(dashedResourcesPath);
         
-        registry.addResourceHandler("swagger-ui.html").addResourceLocations("classpath:/META-INF/resources/").setCachePeriod(31556926);
         registry.addResourceHandler("/webjars/**").addResourceLocations("classpath:/META-INF/resources/webjars/").setCachePeriod(31556926);
         registry.addResourceHandler(dashedResourcesUrl + lastModified + "/**").addResourceLocations("classpath:" + dashedResourcesPath).setCachePeriod(31556926);
     }
@@ -105,6 +107,21 @@ public class MvcConfig implements WebMvcConfigurer {
         return localValidatorFactoryBean();
     }
     
+    @Bean
+    public static BeanFactoryPostProcessor lateServletContext(ConfigurableWebApplicationContext ctx) {
+        return factory -> {
+            // Undertow создаёт ServletContext позже, при запуске MvcInitializer.
+            if (ctx.getServletContext() == null) {
+                factory.addBeanPostProcessor(new ServletContextAwareProcessor() {
+                    @Override
+                    protected @Nullable ServletContext getServletContext() {
+                        return ctx.getServletContext();
+                    }
+                });
+            }
+        };
+    }
+
     @Bean
     public Class<? extends WebApplicationInitializer> mvcInitializer(ConfigurableWebApplicationContext ctx) {
         MvcInitializer.rootApplicationContext = ctx;
